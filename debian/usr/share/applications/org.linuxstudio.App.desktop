@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Linux Studio
+Comment=Ubuntu Driver, Kernel & System Utility Studio
+Exec=/usr/bin/linux-studio
+Icon=org.linuxstudio.App
+Terminal=false
+Type=Application
+Categories=System;Settings;Utility;
+Keywords=driver;kernel;backup;restore;device;manager;ubuntu;system;
+StartupNotify=true

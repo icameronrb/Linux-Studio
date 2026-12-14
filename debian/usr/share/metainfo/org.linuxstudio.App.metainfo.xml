@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.linuxstudio.App</id>
+  <name>Linux Studio</name>
+  <summary>Ubuntu Driver, Kernel &amp; System Utility Studio</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="org.linuxstudio">
+    <name>Linux Studio Maintainers</name>
+  </developer>
+  <url type="homepage">https://github.com/linuxstudio/linux-studio</url>
+  <content_rating type="oars-1.1" />
+  <description>
+    <p>
+      Linux Studio is a GTK4 and Libadwaita system utility for Ubuntu. It provides
+      driver backup and restore, Windows Device Manager-style missing driver detection,
+      kernel backup/restore/pinning, system configuration snapshots, systemd service
+      controls, disk maintenance, and kernel/journal diagnostics.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.linuxstudio.App.desktop</launchable>
+  <provides>
+    <binary>linux-studio</binary>
+    <binary>linux-studio-helper</binary>
+  </provides>
+  <categories>
+    <category>System</category>
+    <category>Settings</category>
+    <category>Utility</category>
+  </categories>
+  <releases>
+    <release version="1.0.0" date="2026-12-13">
+      <description>
+        <p>Initial release of Linux Studio.</p>
+      </description>
+    </release>
+  </releases>
+</component>

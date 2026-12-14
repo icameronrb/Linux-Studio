@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.deb
+debian/usr/lib/
+.pytest_cache/
+.venv/

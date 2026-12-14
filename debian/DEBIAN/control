@@ -1,0 +1,16 @@
+Package: linux-studio
+Version: 1.0.0
+Section: admin
+Priority: optional
+Architecture: all
+Installed-Size: 200
+Maintainer: Linux Studio Maintainers <maintainers@linuxstudio.org>
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, pkexec | policykit-1, pciutils, usbutils, kmod, dpkg
+Recommends: dkms, ubuntu-drivers-common
+Description: Ubuntu System, Driver & Kernel Utility Studio
+ Linux Studio is a GTK4/Libadwaita system utility for Ubuntu that provides:
+  - Driver backup and restore (configs, out-of-tree modules, DKMS, .deb packages)
+  - Device Manager-style detection of missing or unloaded hardware drivers
+  - Kernel backup, restore, pinning (apt-mark hold), and safe removal
+  - System configuration snapshots, systemd service control, and disk cleanup
+  - Kernel ring buffer (dmesg) and system journal diagnostics
