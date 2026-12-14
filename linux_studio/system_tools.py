@@ -185,9 +185,13 @@ def restore_system_config(archive_path: Path) -> tuple[bool, str]:
     return True, f"Restored {len(members)} system configuration items from {archive_path.name}."
 
 
-def list_all_backups() -> list[BackupEntry]:
-    """List all Linux Studio backup archives across system and user backup directories."""
+def list_all_backups(extra_roots: list[Path] | None = None) -> list[BackupEntry]:
+    """List all Linux Studio backup archives across system, user, and custom backup directories."""
     roots = [Path(SYSTEM_BACKUP_DIR), Path(USER_BACKUP_DIR).expanduser()]
+    if extra_roots:
+        for er in extra_roots:
+            if er not in roots:
+                roots.append(er)
     seen: set[Path] = set()
     entries: list[BackupEntry] = []
 

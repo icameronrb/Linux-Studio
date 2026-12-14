@@ -13,7 +13,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from . import APP_ID, APP_NAME, __version__
+from . import APP_ID, APP_NAME, SYSTEM_BACKUP_DIR, __version__
 from .drivers import (
     detect_hardware_driver_status,
     get_recommended_drivers,
@@ -34,6 +34,7 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application) -> None:
         super().__init__(application=app, title=APP_NAME)
         self.set_default_size(1080, 720)
+        self.custom_backup_dir: Path | None = None
 
         self.toast_overlay = Adw.ToastOverlay()
         self.set_content(self.toast_overlay)
@@ -268,6 +269,18 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
         page = Adw.PreferencesPage()
 
         ctrl_group = Adw.PreferencesGroup(title="Driver Backup & Restore")
+        self.drv_dest_row = Adw.ActionRow(
+            title="Backup Destination Folder",
+            subtitle=f"{SYSTEM_BACKUP_DIR}/drivers (default)",
+        )
+        btn_choose_drv_dir = Gtk.Button(label="Choose Folder...", valign=Gtk.Align.CENTER)
+        btn_choose_drv_dir.connect("clicked", lambda *_: self._pick_backup_folder())
+        btn_reset_drv_dir = Gtk.Button(label="Reset", valign=Gtk.Align.CENTER)
+        btn_reset_drv_dir.connect("clicked", lambda *_: self._reset_backup_folder())
+        self.drv_dest_row.add_suffix(btn_choose_drv_dir)
+        self.drv_dest_row.add_suffix(btn_reset_drv_dir)
+        ctrl_group.add(self.drv_dest_row)
+
         self.drv_include_debs = Adw.SwitchRow(
             title="Include .deb Driver Packages",
             subtitle="Bundles cached or downloadable .deb files for offline reinstall",
@@ -316,9 +329,11 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
         return page
 
     def _load_drivers(self) -> None:
+        extra = [self.custom_backup_dir] if self.custom_backup_dir else None
+
         def work() -> object:
             return (
-                [b for b in list_all_backups() if b.kind == "drivers"],
+                [b for b in list_all_backups(extra_roots=extra) if b.kind == "drivers"],
                 detect_hardware_driver_status(),
                 get_recommended_drivers(),
                 list_dkms_status(),
@@ -453,6 +468,8 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
     def _trigger_driver_backup(self, include_debs: bool) -> None:
         self.show_toast("Starting driver backup...")
         args = ["backup-drivers"]
+        if self.custom_backup_dir:
+            args.extend(["--dest", str(self.custom_backup_dir)])
         if include_debs:
             args.append("--include-debs")
 
@@ -499,6 +516,18 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
         page = Adw.PreferencesPage()
 
         ctrl_group = Adw.PreferencesGroup(title="Kernel Backup & Restore")
+        self.kern_dest_row = Adw.ActionRow(
+            title="Backup Destination Folder",
+            subtitle=f"{SYSTEM_BACKUP_DIR}/kernels (default)",
+        )
+        btn_choose_kern_dir = Gtk.Button(label="Choose Folder...", valign=Gtk.Align.CENTER)
+        btn_choose_kern_dir.connect("clicked", lambda *_: self._pick_backup_folder())
+        btn_reset_kern_dir = Gtk.Button(label="Reset", valign=Gtk.Align.CENTER)
+        btn_reset_kern_dir.connect("clicked", lambda *_: self._reset_backup_folder())
+        self.kern_dest_row.add_suffix(btn_choose_kern_dir)
+        self.kern_dest_row.add_suffix(btn_reset_kern_dir)
+        ctrl_group.add(self.kern_dest_row)
+
         btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         btn_row.set_margin_top(6)
         btn_row.set_margin_bottom(6)
@@ -530,10 +559,12 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
         return page
 
     def _load_kernels(self) -> None:
+        extra = [self.custom_backup_dir] if self.custom_backup_dir else None
+
         def work() -> object:
             return (
                 list_installed_kernels(),
-                [b for b in list_all_backups() if b.kind == "kernel"],
+                [b for b in list_all_backups(extra_roots=extra) if b.kind == "kernel"],
                 get_grub_settings(),
             )
 
@@ -599,6 +630,8 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
     def _trigger_kernel_backup(self, version: str | None) -> None:
         self.show_toast(f"Backing up kernel {version or 'running'}...")
         args = ["backup-kernel"]
+        if self.custom_backup_dir:
+            args.extend(["--dest", str(self.custom_backup_dir)])
         if version:
             args.extend(["--version", version])
 
@@ -701,9 +734,11 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
         return page
 
     def _load_system(self) -> None:
+        extra = [self.custom_backup_dir] if self.custom_backup_dir else None
+
         def work() -> object:
             return (
-                [b for b in list_all_backups() if b.kind == "sysconfig"],
+                [b for b in list_all_backups(extra_roots=extra) if b.kind == "sysconfig"],
                 get_maintenance_stats(),
                 list_systemd_services(limit=80),
             )
@@ -753,9 +788,12 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
 
     def _trigger_sysconfig_backup(self) -> None:
         self.show_toast("Creating system config snapshot...")
+        args = ["backup-sysconfig"]
+        if self.custom_backup_dir:
+            args.extend(["--dest", str(self.custom_backup_dir)])
 
         def work() -> object:
-            return run_privileged(["backup-sysconfig"], timeout=120)
+            return run_privileged(args, timeout=120)
 
         def done(res: object) -> None:
             if res.ok:
@@ -868,6 +906,30 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
         dlg = Adw.AlertDialog.new(archive_path.name, summary)
         dlg.add_response("close", "Close")
         dlg.present(self)
+
+    def _pick_backup_folder(self) -> None:
+        dialog = Gtk.FileDialog(title="Select Backup Destination Folder")
+
+        def on_selected(dlg: Gtk.FileDialog, res: Gio.AsyncResult) -> None:
+            try:
+                folder = dlg.select_folder_finish(res)
+                if folder and folder.get_path():
+                    self.custom_backup_dir = Path(folder.get_path())
+                    self.drv_dest_row.set_subtitle(f"{self.custom_backup_dir}/drivers")
+                    self.kern_dest_row.set_subtitle(f"{self.custom_backup_dir}/kernels")
+                    self.show_toast(f"Backup folder set to: {self.custom_backup_dir}")
+                    self._refresh_current_page()
+            except GLib.Error:
+                pass
+
+        dialog.select_folder(self, None, on_selected)
+
+    def _reset_backup_folder(self) -> None:
+        self.custom_backup_dir = None
+        self.drv_dest_row.set_subtitle(f"{SYSTEM_BACKUP_DIR}/drivers (default)")
+        self.kern_dest_row.set_subtitle(f"{SYSTEM_BACKUP_DIR}/kernels (default)")
+        self.show_toast("Backup folder reset to default.")
+        self._refresh_current_page()
 
     def _pick_archive_and_restore(self, kind: str) -> None:
         dialog = Gtk.FileDialog(title=f"Select {kind.title()} Backup Archive (.tar.gz)")
