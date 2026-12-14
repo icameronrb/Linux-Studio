@@ -287,13 +287,25 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
         )
         ctrl_group.add(self.drv_include_debs)
 
+        self.drv_include_all_fw = Adw.SwitchRow(
+            title="Include Full /lib/firmware Tree",
+            subtitle="Custom/non-dpkg firmware files are always included; enable to archive all distro firmware too",
+        )
+        ctrl_group.add(self.drv_include_all_fw)
+
         btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
         btn_row.set_margin_top(8)
         btn_row.set_margin_bottom(8)
 
         b_backup = Gtk.Button(label="Create Driver Backup")
         b_backup.add_css_class("suggested-action")
-        b_backup.connect("clicked", lambda *_: self._trigger_driver_backup(self.drv_include_debs.get_active()))
+        b_backup.connect(
+            "clicked",
+            lambda *_: self._trigger_driver_backup(
+                self.drv_include_debs.get_active(),
+                self.drv_include_all_fw.get_active(),
+            ),
+        )
 
         b_restore_file = Gtk.Button(label="Restore from Archive...")
         b_restore_file.connect("clicked", lambda *_: self._pick_archive_and_restore("drivers"))
@@ -465,13 +477,15 @@ class LinuxStudioWindow(Adw.ApplicationWindow):
 
         self._run_async(work, done)
 
-    def _trigger_driver_backup(self, include_debs: bool) -> None:
+    def _trigger_driver_backup(self, include_debs: bool, include_all_fw: bool = False) -> None:
         self.show_toast("Starting driver backup...")
         args = ["backup-drivers"]
         if self.custom_backup_dir:
             args.extend(["--dest", str(self.custom_backup_dir)])
         if include_debs:
             args.append("--include-debs")
+        if include_all_fw:
+            args.append("--include-all-firmware")
 
         def work() -> object:
             return run_privileged(args, timeout=600)

@@ -40,9 +40,14 @@ ALLOWED_RESTORE_PREFIXES = (
     "etc/modules-load.d/",
     "etc/modules",
     "etc/udev/rules.d/",
+    "etc/udev/hwdb.d/",
     "etc/X11/",
+    "etc/default/grub",
     "lib/modules/",
     "usr/lib/modules/",
+    "lib/firmware/",
+    "usr/lib/firmware/",
+    "usr/local/lib/firmware/",
     "var/lib/dkms/",
     "usr/src/",
 )
@@ -380,21 +385,64 @@ def install_driver_package(package_name: str) -> tuple[bool, str]:
     return True, f"Installed driver package {package_name}."
 
 
-def _collect_driver_paths(kver: str) -> list[Path]:
-    """Collect driver config files, out-of-tree modules, and DKMS trees."""
+def _get_dpkg_owned_firmware_paths() -> set[str]:
+    """Read /var/lib/dpkg/info/*.list to identify distro-managed firmware files."""
+    owned: set[str] = set()
+    info_dir = Path("/var/lib/dpkg/info")
+    if not info_dir.exists():
+        return owned
+    for list_file in info_dir.glob("*.list"):
+        try:
+            for line in list_file.read_text(errors="replace").splitlines():
+                if line.startswith(("/lib/firmware/", "/usr/lib/firmware/")):
+                    owned.add(line)
+                    if line.startswith("/usr/lib/firmware/"):
+                        owned.add("/lib/firmware/" + line[len("/usr/lib/firmware/"):])
+                    elif line.startswith("/lib/firmware/"):
+                        owned.add("/usr/lib/firmware/" + line[len("/lib/firmware/"):])
+        except OSError:
+            pass
+    return owned
+
+
+def _collect_custom_firmware_files() -> list[Path]:
+    """Find manually installed / custom firmware files not owned by any dpkg package."""
+    owned = _get_dpkg_owned_firmware_paths()
+    custom: list[Path] = []
+    fw_dir = Path("/lib/firmware")
+    if fw_dir.exists():
+        for root, _, files in os.walk(fw_dir):
+            for fname in files:
+                fpath = Path(root) / fname
+                if str(fpath) not in owned:
+                    custom.append(fpath)
+    return custom
+
+
+def _collect_driver_paths(kver: str, include_all_firmware: bool = False) -> list[Path]:
+    """Collect driver config files, out-of-tree modules, DKMS trees, and custom firmware."""
     candidates = [
         Path("/etc/modprobe.d"),
         Path("/etc/modules-load.d"),
         Path("/etc/modules"),
         Path("/etc/udev/rules.d"),
+        Path("/etc/udev/hwdb.d"),
         Path("/etc/X11/xorg.conf"),
         Path("/etc/X11/xorg.conf.d"),
+        Path("/etc/default/grub"),
         Path(f"/lib/modules/{kver}/updates"),
         Path(f"/lib/modules/{kver}/extra"),
         Path(f"/lib/modules/{kver}/dkms"),
         Path("/var/lib/dkms"),
+        Path("/usr/local/lib/firmware"),
     ]
+    if include_all_firmware:
+        candidates.append(Path("/lib/firmware"))
+
     existing = [p for p in candidates if p.exists()]
+
+    if not include_all_firmware:
+        existing.extend(_collect_custom_firmware_files())
 
     # Include DKMS source directories in /usr/src
     usr_src = Path("/usr/src")
@@ -409,6 +457,7 @@ def _collect_driver_paths(kver: str) -> list[Path]:
 def backup_drivers(
     dest_dir: Path | None = None,
     include_debs: bool = False,
+    include_all_firmware: bool = False,
     progress_cb: Callable[[str], None] | None = None,
 ) -> Path:
     """Create a compressed driver backup archive with manifest.json."""
@@ -424,11 +473,11 @@ def backup_drivers(
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     archive_path = backup_root / f"drivers-{hostname}-{kver}-{stamp}.tar.gz"
 
-    log("Scanning loaded kernel modules and driver packages...")
+    log("Scanning loaded kernel modules, custom firmware, and driver packages...")
     modules = list_loaded_modules(enrich_modinfo=True)
     packages = list_driver_packages()
     dkms_lines = list_dkms_status()
-    paths = _collect_driver_paths(kver)
+    paths = _collect_driver_paths(kver, include_all_firmware=include_all_firmware)
 
     manifest = {
         "type": "drivers",

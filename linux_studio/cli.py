@@ -39,6 +39,7 @@ def _run_helper(argv: list[str]) -> int:
     p_bd = sub.add_parser("backup-drivers")
     p_bd.add_argument("--dest", type=Path, default=None)
     p_bd.add_argument("--include-debs", action="store_true")
+    p_bd.add_argument("--include-all-firmware", action="store_true")
 
     p_rd = sub.add_parser("restore-drivers")
     p_rd.add_argument("archive", type=Path)
@@ -85,7 +86,12 @@ def _run_helper(argv: list[str]) -> int:
     args = parser.parse_args(argv)
 
     if args.cmd == "backup-drivers":
-        path = backup_drivers(dest_dir=args.dest, include_debs=args.include_debs, progress_cb=print)
+        path = backup_drivers(
+            dest_dir=args.dest,
+            include_debs=args.include_debs,
+            include_all_firmware=args.include_all_firmware,
+            progress_cb=print,
+        )
         print(f"ARCHIVE:{path}")
         return 0
 
@@ -188,6 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     p_bd = sub.add_parser("backup-drivers", help="Create a driver backup archive")
     p_bd.add_argument("--dest", type=Path, default=None)
     p_bd.add_argument("--include-debs", action="store_true")
+    p_bd.add_argument("--include-all-firmware", action="store_true")
 
     p_rd = sub.add_parser("restore-drivers", help="Restore drivers from a backup archive (requires root)")
     p_rd.add_argument("archive", type=Path)
@@ -269,7 +276,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if parsed.cmd == "backup-drivers":
-        path = backup_drivers(dest_dir=parsed.dest, include_debs=parsed.include_debs, progress_cb=print)
+        path = backup_drivers(
+            dest_dir=parsed.dest,
+            include_debs=parsed.include_debs,
+            include_all_firmware=parsed.include_all_firmware,
+            progress_cb=print,
+        )
         print(f"Saved: {path}")
         return 0
 
