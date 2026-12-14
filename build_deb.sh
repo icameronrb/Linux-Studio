@@ -21,6 +21,6 @@ else
     sed -i "/^Architecture:/a Installed-Size: ${INSTALLED_KB}" "${ROOT_DIR}/debian/DEBIAN/control"
 fi
 
-OUT_DEB="${ROOT_DIR}/linux-studio_1.0.0_all.deb"
+OUT_DEB="${ROOT_DIR}/linux-studio_1.0.1_all.deb"
 dpkg-deb --build --root-owner-group "${ROOT_DIR}/debian" "${OUT_DEB}"
 echo "Built package: ${OUT_DEB}"

@@ -1,6 +1,6 @@
 """Linux Studio — Ubuntu System, Driver & Kernel Utility."""
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 APP_ID = "org.linuxstudio.App"
 APP_NAME = "Linux Studio"
 

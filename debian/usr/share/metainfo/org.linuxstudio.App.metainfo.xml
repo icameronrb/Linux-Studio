@@ -29,6 +29,11 @@
     <category>Utility</category>
   </categories>
   <releases>
+    <release version="1.0.1" date="2026-12-13">
+      <description>
+        <p>Added backup destination folder picker, custom firmware backup, and GRUB/hwdb support.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-13">
       <description>
         <p>Initial release of Linux Studio.</p>
